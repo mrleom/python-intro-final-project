@@ -1,6 +1,43 @@
+
 import requests
 
 API_URL = "https://pokeapi.co/api/v2/pokemon/"
+
+SPORTS = {
+    "soccer": {
+        "team_size": 5,
+        "formation": ["GK", "DF", "DF", "MF", "FW"],
+        "positions": {
+            "GK": {
+                "special-defense": 0.40,
+                "defense": 0.30,
+                "hp": 0.20,
+                "speed": 0.10
+            },
+            "DF": {
+                "defense": 0.45,
+                "speed": 0.20,
+                "hp": 0.15,
+                "special-defense": 0.15,
+                "attack": 0.05
+            },
+            "MF": {
+                "special-attack": 0.35,
+                "speed": 0.25,
+                "hp": 0.15,
+                "attack": 0.10,
+                "defense": 0.10,
+                "special-defense": 0.05
+            },
+            "FW": {
+                "attack": 0.45,
+                "speed": 0.30,
+                "special-attack": 0.15,
+                "hp": 0.10
+            }
+        }
+    }
+}
 
 
 def fetch_pokemon(name):
@@ -16,6 +53,7 @@ def fetch_pokemon(name):
     except requests.exceptions.RequestException as error:
         print(f"Error fetching Pokemon: {error}")
         return None
+
 
 def process_pokemon(data):
     """Transform raw Pokemon data into an athlete profile."""
@@ -36,6 +74,7 @@ def process_pokemon(data):
         athlete["stats"][stat_name] = item["base_stat"]
 
     return athlete
+
 
 def display_athlete(athlete):
     """Display an athlete's scouting report."""
@@ -58,6 +97,19 @@ def display_athlete(athlete):
     total = sum(athlete["stats"].values())
     print("-" * 35)
     print(f"Total attributes: {total}")
+
+
+def calculate_player_rating(athlete, sport, position):
+    """Calculate an athlete's effectiveness for a sport and position."""
+    weights = SPORTS[sport]["positions"][position]
+    rating = 0
+
+    for stat, weight in weights.items():
+        value = athlete["stats"].get(stat, 0)
+        rating += value * weight
+
+    return round(rating, 2)
+
 
 def main():
     print("\nWELCOME TO POKEBALL")
@@ -82,7 +134,17 @@ def main():
             athletes.append(athlete)
             display_athlete(athlete)
 
+            print("\nSOCCER POSITION RATINGS")
+            print("-" * 35)
+
+            for position in SPORTS["soccer"]["positions"]:
+                rating = calculate_player_rating(
+                    athlete, "soccer", position
+                )
+                print(f"{position}: {rating:.2f}")
+
     print(f"\nTotal athletes recruited: {len(athletes)}")
+
 
 if __name__ == "__main__":
     main()
