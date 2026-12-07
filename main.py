@@ -3,43 +3,7 @@ import requests
 
 API_URL = "https://pokeapi.co/api/v2/pokemon/"
 
-SPORTS = {
-    "soccer": {
-        "team_size": 5,
-        "formation": ["GK", "DF", "DF", "MF", "FW"],
-        "positions": {
-            "GK": {
-                "special-defense": 0.40,
-                "defense": 0.30,
-                "hp": 0.20,
-                "speed": 0.10
-            },
-            "DF": {
-                "defense": 0.35,
-                "special-defense": 0.30,
-                "hp": 0.15,
-                "speed": 0.15,
-                "attack": 0.05
-            },
-            "MF": {
-                "special-attack": 0.30,
-                "special-defense": 0.20,
-                "hp": 0.15,
-                "speed": 0.15,
-                "attack": 0.10,
-                "defense": 0.10
-            },
-            "FW": {
-                "attack": 0.35,
-                "speed": 0.20,
-                "special-defense": 0.20,
-                "special-attack": 0.15,
-                "hp": 0.10
-            }
-        }
-    }
-}
-
+# Pokemon statistics interpreted as soccer attributes.
 ATTRIBUTE_NAMES = {
     "hp": "Stamina",
     "attack": "Shooting",
@@ -49,363 +13,307 @@ ATTRIBUTE_NAMES = {
     "speed": "Pace"
 }
 
-POSITION_NAMES = {
-    "GK": "Goalkeeper",
-    "DF": "Defender",
-    "MF": "Midfielder",
-    "FW": "Forward"
+# Attribute weights for each soccer position.
+POSITION_WEIGHTS = {
+    "Goalkeeper": {
+        "special-defense": 0.40,
+        "defense": 0.30,
+        "hp": 0.20,
+        "speed": 0.10
+    },
+    "Defender": {
+        "defense": 0.35,
+        "special-defense": 0.30,
+        "hp": 0.15,
+        "speed": 0.15,
+        "attack": 0.05
+    },
+    "Midfielder": {
+        "special-attack": 0.30,
+        "special-defense": 0.20,
+        "hp": 0.15,
+        "speed": 0.15,
+        "attack": 0.10,
+        "defense": 0.10
+    },
+    "Forward": {
+        "attack": 0.35,
+        "speed": 0.20,
+        "special-defense": 0.20,
+        "special-attack": 0.15,
+        "hp": 0.10
+    }
 }
 
 
-# API INTEGRATION
-
 def fetch_pokemon(name):
-    """Fetch raw Pokemon data from PokeAPI."""
+    """Retrieve Pokemon data from PokeAPI."""
     try:
-        response = requests.get(
-            f"{API_URL}{name.lower().strip()}",
-            timeout=10
-        )
+        response = requests.get(API_URL + name, timeout=10)
+
+        if response.status_code == 404:
+            print("Pokemon not found. Check the spelling.")
+            return None
 
         response.raise_for_status()
         return response.json()
 
     except requests.exceptions.Timeout:
-        print("\nRequest timed out. Please try again.")
-
-    except requests.exceptions.HTTPError as error:
-        if error.response.status_code == 404:
-            print("\nPokemon not found. Check the spelling.")
-        else:
-            print(
-                f"\nAPI request failed "
-                f"(HTTP {error.response.status_code})."
-            )
-
-    except requests.exceptions.ConnectionError:
-        print("\nUnable to connect. Check your internet connection.")
+        print("Request timed out. Please try again.")
 
     except requests.exceptions.RequestException:
-        print("\nUnable to retrieve Pokemon data.")
+        print("Unable to retrieve Pokemon data.")
 
     return None
 
 
-# DATA TRANSFORMATION
-
 def process_pokemon(data):
-    """Transform raw Pokemon data into an athlete profile."""
-    athlete = {
-        "id": data.get("id"),
-        "name": data.get("name"),
-        "height": data.get("height"),
-        "weight": data.get("weight"),
-        "types": [],
-        "stats": {}
-    }
+    """Extract the Pokemon's name and statistics."""
+    try:
+        athlete = {
+            "name": data["name"],
+            "stats": {}
+        }
 
-    for item in data.get("types", []):
-        athlete["types"].append(item["type"]["name"])
+        for item in data["stats"]:
+            stat = item["stat"]["name"]
+            athlete["stats"][stat] = item["base_stat"]
 
-    for item in data.get("stats", []):
-        stat_name = item["stat"]["name"]
-        athlete["stats"][stat_name] = item["base_stat"]
+        for stat in ATTRIBUTE_NAMES:
+            if stat not in athlete["stats"]:
+                print("Missing athlete statistics.")
+                return None
 
-    return athlete
+            if not isinstance(athlete["stats"][stat], int):
+                print("Invalid athlete statistics.")
+                return None
 
+        return athlete
 
-# ATHLETE PROFILE
-
-def display_athlete(athlete):
-    """Display an athlete's original and soccer attributes."""
-    print("\n" + "=" * 48)
-    print(f"ATHLETE PROFILE | {athlete['name'].title()}")
-    print("=" * 48)
-
-    print(f"ID: {athlete['id']}")
-    print(f"Type: {', '.join(athlete['types']).title()}")
-    print(f"Height: {athlete['height'] / 10:.1f} m")
-    print(f"Weight: {athlete['weight'] / 10:.1f} kg")
-
-    print("\nATHLETE ATTRIBUTES")
-    print("-" * 48)
-    print(f"{'Pokemon Stat':18} {'Soccer Attribute':20} Value")
-    print("-" * 48)
-
-    for name, value in athlete["stats"].items():
-        original = name.replace("-", " ").title()
-
-        if name == "hp":
-            original = "HP"
-
-        label = ATTRIBUTE_NAMES.get(name, original)
-        print(f"{original:18} {label:20} {value}")
-
-    total = sum(athlete["stats"].values())
-
-    print("-" * 48)
-    print(f"Total attributes: {total}")
+    except (KeyError, TypeError):
+        print("Incomplete Pokemon data.")
+        return None
 
 
-# SPORTS INTELLIGENCE ENGINE
-
-def calculate_player_rating(athlete, sport, position):
-    """Calculate a weighted position rating."""
-    weights = SPORTS[sport]["positions"][position]
-    rating = 0
-
-    for stat, weight in weights.items():
-        value = athlete["stats"].get(stat, 0)
-        rating += value * weight
-
-    return round(rating, 2)
-
-
-def recommend_position(athlete, sport):
-    """Identify the athlete's highest-rated positions."""
+def calculate_position_ratings(athlete):
+    """Calculate a weighted rating for each position."""
     ratings = {}
 
-    for position in SPORTS[sport]["positions"]:
-        ratings[position] = calculate_player_rating(
-            athlete, sport, position
-        )
+    for position, weights in POSITION_WEIGHTS.items():
+        rating = 0
 
-    highest_rating = max(ratings.values())
+        for stat, weight in weights.items():
+            rating += athlete["stats"][stat] * weight
+
+        ratings[position] = round(rating, 2)
+
+    return ratings
+
+
+def recommend_positions(ratings):
+    """Find the highest-rated positions."""
+    highest = max(ratings.values())
     best_positions = []
 
     for position, rating in ratings.items():
-        if rating == highest_rating:
+        if rating == highest:
             best_positions.append(position)
 
-    return best_positions, highest_rating
+    return best_positions
 
 
-def display_position_ratings(athlete, sport):
-    """Display position ratings and recommendations."""
-    print("\nPOSITION RATINGS")
-    print("-" * 48)
+def display_athlete(athlete):
+    """Display athlete attributes and position ratings."""
+    print("\n" + "=" * 40)
+    print(f"ATHLETE PROFILE | {athlete['name'].title()}")
+    print("=" * 40)
 
-    for position in SPORTS[sport]["positions"]:
-        rating = calculate_player_rating(
-            athlete, sport, position
-        )
+    print("\nSoccer attributes")
+    print("-" * 40)
 
-        print(f"{POSITION_NAMES[position]:15} {rating:.2f}")
+    for stat, attribute in ATTRIBUTE_NAMES.items():
+        print(f"{attribute:15} {athlete['stats'][stat]}")
 
-    best_positions, highest_rating = recommend_position(
-        athlete, sport
-    )
+    ratings = calculate_position_ratings(athlete)
 
-    best_names = []
+    print("\nPosition ratings")
+    print("-" * 40)
 
-    for position in best_positions:
-        best_names.append(POSITION_NAMES[position])
+    for position, rating in ratings.items():
+        print(f"{position:15} {rating:.2f}")
 
-    print("-" * 48)
-    print(f"Best position(s): {', '.join(best_names)}")
-    print(f"Highest rating: {highest_rating:.2f}")
+    print(f"\nRecommended: {', '.join(recommend_positions(ratings))}")
 
 
-# RECRUITMENT
+def scout_pokemon(athletes):
+    """Scout and optionally recruit a Pokemon."""
+    name = input("Enter Pokemon name: ").strip().lower()
 
-def recruit_athlete(athlete, athletes):
-    """Recruit an athlete with user confirmation."""
+    if not name or not name.replace("-", "").isalpha():
+        print("Please enter a valid Pokemon name.")
+        return
+
+    data = fetch_pokemon(name)
+
+    if data is None:
+        return
+
+    athlete = process_pokemon(data)
+
+    if athlete is None:
+        return
+
+    display_athlete(athlete)
+
     for recruited in athletes:
-        if recruited["id"] == athlete["id"]:
-            print("\nThis athlete is already in your squad.")
-            return False
+        if recruited["name"] == athlete["name"]:
+            print("\nThis athlete is already recruited.")
+            return
 
     while True:
-        choice = input(
-            f"\nRecruit {athlete['name'].title()}? (y/n): "
-        ).strip().lower()
+        choice = input("\nRecruit this athlete? (y/n): ").strip().lower()
 
-        if choice in ["y", "yes"]:
+        if choice == "y":
             athletes.append(athlete)
-            print(f"\n{athlete['name'].title()} joined your squad!")
-            return True
+            print(f"{athlete['name'].title()} recruited!")
+            break
 
-        elif choice in ["n", "no"]:
-            print("\nAthlete not recruited.")
-            return False
+        elif choice == "n":
+            print("Athlete not recruited.")
+            break
 
         else:
             print("Please enter y or n.")
 
 
-# SPORTS IQ CHALLENGE
+def view_athletes(athletes):
+    """Display the recruited athletes."""
+    if not athletes:
+        print("\nNo athletes recruited yet.")
+        return
 
-def scouting_challenge(athlete, sport):
-    """Evaluate the user's position selection."""
-    best_positions, highest_rating = recommend_position(
-        athlete, sport
-    )
+    print("\nYOUR SQUAD")
+    print("-" * 40)
 
-    if highest_rating <= 0:
-        print("\nInsufficient attribute data.")
-        return 0
+    for athlete in athletes:
+        ratings = calculate_position_ratings(athlete)
+        positions = recommend_positions(ratings)
 
-    display_athlete(athlete)
+        print(
+            f"{athlete['name'].title()} | "
+            f"{', '.join(positions)} | "
+            f"{max(ratings.values()):.2f}"
+        )
 
-    print("\nSPORTS IQ CHALLENGE")
-    print("-" * 48)
-    print(f"Where should {athlete['name'].title()} play?")
 
-    for position, name in POSITION_NAMES.items():
-        print(f"{position} - {name}")
+def compare_athletes(athletes):
+    """Compare two recruited athletes."""
+    if len(athletes) < 2:
+        print("\nRecruit at least two athletes first.")
+        return
 
-    while True:
-        choice = input("\nChoose a position: ").strip().upper()
-
-        if choice in SPORTS[sport]["positions"]:
-            break
-
-        print("Invalid position. Please try again.")
-
-    chosen_rating = calculate_player_rating(
-        athlete, sport, choice
-    )
-
-    suitability = (chosen_rating / highest_rating) * 100
-
-    if choice in best_positions:
-        feedback = "Optimal decision!"
-        points = 10
-
-    elif suitability >= 95:
-        feedback = "Excellent alternative!"
-        points = 8
-
-    elif suitability >= 85:
-        feedback = "Good tactical decision!"
-        points = 5
-
-    elif suitability >= 75:
-        feedback = "Reasonable alternative."
-        points = 2
+    if len(athletes) == 2:
+        first = athletes[0]
+        second = athletes[1]
 
     else:
-        feedback = "Consider another position."
-        points = 0
+        view_athletes(athletes)
 
-    best_names = []
+        first_name = input("First athlete name: ").strip().lower()
+        second_name = input("Second athlete name: ").strip().lower()
 
-    for position in best_positions:
-        best_names.append(POSITION_NAMES[position])
+        first = None
+        second = None
 
-    print("\nDECISION ANALYSIS")
-    print("-" * 48)
+        for athlete in athletes:
+            if athlete["name"] == first_name:
+                first = athlete
 
-    print(feedback)
-    print(f"Selected position: {POSITION_NAMES[choice]}")
-    print(f"Position rating: {chosen_rating:.2f}")
-    print(f"Best position(s): {', '.join(best_names)}")
-    print(f"Highest rating: {highest_rating:.2f}")
-    print(f"Relative suitability: {suitability:.1f}%")
-    print(f"Points earned: {points}/10")
+            if athlete["name"] == second_name:
+                second = athlete
+
+        if first is None or second is None:
+            print("Athlete not found in your squad.")
+            return
+
+        if first_name == second_name:
+            print("Choose two different athletes.")
+            return
+
+    print("\nATHLETE COMPARISON")
+    print("-" * 55)
 
     print(
-        f"\nYour selection achieves {suitability:.1f}% "
-        "of this athlete's best position rating."
+        f"{'Attribute':15} "
+        f"{first['name'].title():>18} "
+        f"{second['name'].title():>18}"
     )
 
-    return points
+    for stat, attribute in ATTRIBUTE_NAMES.items():
+        print(
+            f"{attribute:15} "
+            f"{first['stats'][stat]:>18} "
+            f"{second['stats'][stat]:>18}"
+        )
 
+    first_ratings = calculate_position_ratings(first)
+    second_ratings = calculate_position_ratings(second)
 
-# MAIN APPLICATION
+    print("\nPOSITION RATINGS")
+    print("-" * 55)
+
+    for position in POSITION_WEIGHTS:
+        print(
+            f"{position:15} "
+            f"{first_ratings[position]:>18.2f} "
+            f"{second_ratings[position]:>18.2f}"
+        )
+
+    print("\nRECOMMENDED POSITIONS")
+    print("-" * 55)
+
+    print(
+        f"{first['name'].title()}: "
+        f"{', '.join(recommend_positions(first_ratings))}"
+    )
+
+    print(
+        f"{second['name'].title()}: "
+        f"{', '.join(recommend_positions(second_ratings))}"
+    )
+
 
 def main():
     athletes = []
-    sport = "soccer"
-    total_points = 0
-
-    print("\nWelcome to Pokeball!")
-    print("Real Pokemon data. Fictional soccer ratings.")
 
     while True:
-        print("\n" + "=" * 48)
-        print("          POKEBALL | SPORTS IQ ACADEMY")
-        print("=" * 48)
-
-        print(f"Sport: {sport.title()}")
+        print("\n" + "=" * 40)
+        print("       POKEBALL | SOCCER SCOUT")
+        print("=" * 40)
         print(f"Athletes recruited: {len(athletes)}")
-        print(f"Game points: {total_points}")
 
-        print("\n1. Scout athletes")
+        print("\n1. Scout a Pokemon")
         print("2. View recruited athletes")
-        print("3. Sports IQ challenge")
-        print("4. 5v5 Soccer Match (Coming soon)")
-        print("5. Exit")
+        print("3. Compare two athletes")
+        print("4. Exit")
 
         choice = input("\nChoose an option: ").strip()
 
         if choice == "1":
-            name = input("Enter Pokemon name: ").strip().lower()
-
-            if not name:
-                print("Please enter a Pokemon name.")
-                continue
-
-            data = fetch_pokemon(name)
-
-            if data is not None:
-                athlete = process_pokemon(data)
-                display_athlete(athlete)
-                display_position_ratings(athlete, sport)
-                recruit_athlete(athlete, athletes)
+            scout_pokemon(athletes)
 
         elif choice == "2":
-            if not athletes:
-                print("\nYour squad is empty.")
-
-            else:
-                print("\nYOUR SQUAD")
-                print("-" * 48)
-
-                print(f"{'Athlete':16} {'Position':15} Rating")
-                print("-" * 48)
-
-                for athlete in athletes:
-                    positions, rating = recommend_position(
-                        athlete, sport
-                    )
-
-                    name = athlete["name"].title()
-                    roles = "/".join(positions)
-
-                    print(f"{name:16} {roles:15} {rating:.2f}")
-
-                print("-" * 48)
-                print(f"Total athletes: {len(athletes)}")
+            view_athletes(athletes)
 
         elif choice == "3":
-            name = input("Enter Pokemon name: ").strip().lower()
-
-            if not name:
-                print("Please enter a Pokemon name.")
-                continue
-
-            data = fetch_pokemon(name)
-
-            if data is not None:
-                athlete = process_pokemon(data)
-                total_points += scouting_challenge(athlete, sport)
+            compare_athletes(athletes)
 
         elif choice == "4":
-            print("\n5V5 SOCCER MATCH")
-            print("-" * 48)
-            print("Coming soon!")
-
-        elif choice == "5":
-            print("\nSESSION SUMMARY")
-            print("-" * 48)
-            print(f"Athletes recruited: {len(athletes)}")
-            print(f"Game points: {total_points}")
-            print("\nThanks for playing Pokeball!")
+            print("\nThanks for using Pokeball!")
             break
 
         else:
-            print("\nInvalid option. Choose 1-5.")
+            print("Invalid option. Choose 1-4.")
 
 
 if __name__ == "__main__":

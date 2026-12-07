@@ -1,19 +1,15 @@
 
-# PokéBall | Sports IQ Academy
+# PokéBall | Soccer Scout
 
-Real Pokémon data. Fictional soccer ratings. Strategic decisions.
+Real Pokémon data. Fictional soccer athletes.
 
-PokéBall is an interactive Python application that transforms
-Pokémon statistics into soccer athlete profiles, allowing users
-to scout athletes, build a squad, and challenge their tactical
-decision-making skills.
+PokéBall is a Python CLI application that allows users to scout,
+recruit, and compare Pokémon as fictional soccer athletes.
 
 ## API
 
-This project uses the [PokeAPI](https://pokeapi.co/) REST API
-to retrieve Pokémon attributes in real time.
-
-The original statistics are reinterpreted as soccer attributes:
+This project uses the [PokeAPI](https://pokeapi.co/) API
+to retrieve Pokémon statistics using the requests library.
 
 | Pokémon Statistic | Soccer Attribute |
 |-------------------|------------------|
@@ -23,6 +19,9 @@ The original statistics are reinterpreted as soccer attributes:
 | Special Attack | Creativity |
 | Special Defense | Positioning |
 | Speed | Pace |
+
+Position ratings are calculated using weighted attributes.
+The application recommends the highest-rated playing positions.
 
 ## Installation
 
@@ -39,11 +38,11 @@ The original statistics are reinterpreted as soccer attributes:
    ```bash
    python -m venv .venv
 
+   # Windows Git Bash
+   source .venv/Scripts/activate
+
    # macOS/Linux
    source .venv/bin/activate
-
-   # Windows (Git Bash)
-   source .venv/Scripts/activate
    ```
 
 3. Install dependencies:
@@ -58,46 +57,36 @@ The original statistics are reinterpreted as soccer attributes:
 python main.py
 ```
 
-The application displays an interactive menu where users can
-scout Pokémon, manage their recruited athletes, and participate
-in a soccer position challenge.
-
-An internet connection is required to retrieve Pokémon data.
+The application displays an interactive menu. An internet
+connection is required when scouting Pokémon.
 
 ## CLI Interactions
 
-- **Scout athletes** — enter a Pokémon name to view its
-  attributes, position ratings, and recommended playing
-  positions. Choose whether to recruit the athlete.
+- **Scout a Pokemon** — enter a name to view attributes,
+  position ratings, and optionally recruit the athlete.
 
 - **View recruited athletes** — display your squad and
-  each athlete's recommended position and rating.
+  recommended playing positions.
 
-- **Sports IQ challenge** — analyze an athlete's attributes,
-  select a soccer position, and earn up to 10 points based
-  on relative suitability.
+- **Compare two athletes** — automatically compare two
+  recruits, or select two by name when more are available.
 
-- **5v5 Soccer Match** — coming soon.
+- **Exit** — close the application.
 
-- **Exit** — display the session summary and close the
-  application.
+Example Pokémon: pikachu, charmander, blastoise.
 
-Example Pokémon: `pikachu`, `charizard`, `blastoise`.
-
-Available positions: `GK`, `DF`, `MF`, `FW`.
-
-## Error Handling
-
-The application handles invalid inputs, incorrect Pokémon
-names, API errors, and network timeouts.
+The application handles invalid inputs, unknown Pokémon,
+and common API errors.
 
 ## Disclaimer
 
-Soccer attributes, position ratings, and game points are
-based on fictional game rules. Squad data and points are
-stored during the current session.
+Soccer attributes and ratings are fictional game rules,
+not real measurements of athletic performance.
+
+Recruited athletes are stored during the current session.
 
 ---
 
 Developed by Jason Mosquera
+
 Code the Dream | Python Intro 26.4
