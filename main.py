@@ -111,6 +111,25 @@ def calculate_player_rating(athlete, sport, position):
     return round(rating, 2)
 
 
+def recommend_position(athlete, sport):
+    """Identify the athlete's strongest playing positions."""
+    ratings = {}
+
+    for position in SPORTS[sport]["positions"]:
+        ratings[position] = calculate_player_rating(
+            athlete, sport, position
+        )
+
+    highest_rating = max(ratings.values())
+    best_positions = []
+
+    for position, rating in ratings.items():
+        if rating == highest_rating:
+            best_positions.append(position)
+
+    return best_positions, highest_rating
+
+
 def main():
     print("\nWELCOME TO POKEBALL")
     print("Sports Simulation and Intelligence Engine")
@@ -142,6 +161,15 @@ def main():
                     athlete, "soccer", position
                 )
                 print(f"{position}: {rating:.2f}")
+
+            best_positions, highest_rating = recommend_position(
+                athlete, "soccer"
+            )
+
+            print("\nSCOUTING RECOMMENDATION")
+            print("-" * 35)
+            print(f"Best position(s): {', '.join(best_positions)}")
+            print(f"Highest rating: {highest_rating:.2f}")
 
     print(f"\nTotal athletes recruited: {len(athletes)}")
 
