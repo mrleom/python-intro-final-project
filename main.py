@@ -37,22 +37,52 @@ def process_pokemon(data):
 
     return athlete
 
+def display_athlete(athlete):
+    """Display an athlete's scouting report."""
+    print("\n" + "=" * 35)
+    print("POKEBALL - ATHLETE PROFILE")
+    print("=" * 35)
+
+    print(f"Name: {athlete['name'].title()}")
+    print(f"ID: {athlete['id']}")
+    print(f"Type: {', '.join(athlete['types']).title()}")
+    print(f"Height: {athlete['height'] / 10:.1f} m")
+    print(f"Weight: {athlete['weight'] / 10:.1f} kg")
+
+    print("\nBASE ATTRIBUTES")
+    print("-" * 35)
+
+    for name, value in athlete["stats"].items():
+        print(f"{name.title():20} {value}")
+
+    total = sum(athlete["stats"].values())
+    print("-" * 35)
+    print(f"Total attributes: {total}")
+
 def main():
-    pokemon_names = ["pikachu", "charizard", "blastoise"]
+    print("\nWELCOME TO POKEBALL")
+    print("Sports Simulation and Intelligence Engine")
+
     athletes = []
 
-    for name in pokemon_names:
+    while True:
+        name = input("\nEnter Pokemon name (or 'done' to finish): ").strip().lower()
+
+        if name == "done":
+            break
+
+        if not name:
+            print("Please enter a valid name.")
+            continue
+
         data = fetch_pokemon(name)
 
         if data is not None:
             athlete = process_pokemon(data)
             athletes.append(athlete)
+            display_athlete(athlete)
 
-    for athlete in athletes:
-        print(athlete)
-
-    print(f"\nTotal athletes loaded: {len(athletes)}")
-
+    print(f"\nTotal athletes recruited: {len(athletes)}")
 
 if __name__ == "__main__":
     main()
